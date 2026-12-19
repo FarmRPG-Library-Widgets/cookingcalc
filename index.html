@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooking XP Calculator</title>
+<style>
+  :root {
+    --card: #ffffff; --text: #222; --muted: #666; --border: #d4d4d4;
+    --tile: #f3f3f3; --accent: #6495ed; --box: #fafafa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --card: #1f1f1f; --text: #e8e8e8; --muted: #a0a0a0; --border: #3d3d3d;
+            --tile: #2a2a2a; --box: #242424; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 8px; background: transparent; color: var(--text);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  .card { max-width: 600px; margin: 0 auto; background: var(--card);
+          border: 1px solid var(--border); border-radius: 6px; padding: 16px; }
+  h1 { margin: 0 0 12px; font-size: 18px; color: var(--accent); text-align: center; }
+  h2 { margin: 18px 0 8px; font-size: 15px; color: var(--accent);
+       border-top: 1px solid var(--border); padding-top: 14px; }
+  .inputs { display: flex; gap: 12px; flex-wrap: wrap; }
+  .inputs + .inputs { margin-top: 10px; }
+  .inputs label { flex: 1 1 140px; font-size: 13px; color: var(--muted); }
+  .inputs label.grow { flex: 2 1 220px; }
+  input[type=number], select { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font-size: 16px;
+          color: var(--text); background: transparent; font-family: inherit;
+          border: 1px solid var(--border); border-radius: 4px; }
+  select option { background: var(--card); color: var(--text); }
+  select option:disabled { color: var(--muted); }
+  input[type=number]:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .error { color: #d9534f; font-size: 13px; margin: 6px 0 0; }
+  .error:empty, .warn:empty { display: none; }
+  .warn { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+  details.section { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 14px; }
+  details.section > summary { font-size: 15px; font-weight: 700; }
+  details.section > summary .cnt { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .group { margin-top: 10px; }
+  .group b { display: block; font-size: 13px; margin-bottom: 4px; }
+  .perks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 12px; font-size: 14px; }
+  .perks label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .perks input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; }
+  .perks .amt { color: var(--muted); }
+  .event { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
+  .event input { width: 90px; display: inline-block; margin: 0; padding: 6px 8px; }
+  .totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 0; }
+  .totals.goal { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 8px; }
+  .stat { background: var(--tile); border-radius: 4px; padding: 10px 6px; text-align: center; }
+  .stat .v { font-size: 20px; font-weight: 700; white-space: nowrap; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--border);
+           vertical-align: top; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  th { color: var(--muted); font-weight: 600; }
+  tr.pick td { font-weight: 700; }
+  td .sub { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+  @media (max-width: 560px) { .totals, .totals.goal { grid-template-columns: 1fr 1fr; } #tExtraBox { grid-column: 1 / -1; } }
+  @media (max-width: 440px) { body { font-size: 14px; } .card { padding: 12px; }
+    table { font-size: 12px; } th, td { padding: 6px 4px; } .stat .v { font-size: 17px; } }
+  ul.items { margin: 6px 0 0; padding: 6px 10px; list-style: disc inside; font-size: 13px;
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); column-gap: 12px;
+             background: var(--box); border: 1px solid var(--border); border-radius: 4px; }
+  ul.items .lv { color: var(--muted); }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .scroll { max-height: 260px; overflow-y: auto; margin-top: 6px; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 12px; }
+  .note p { margin: 0 0 6px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Cooking XP Calculator</h1>
+  <div class="inputs">
+    <label class="grow">Meal
+      <select id="meal"></select>
+    </label>
+    <label>Ovens owned
+      <input id="ovens" type="number" min="1" max="10" step="1" value="1" inputmode="numeric">
+    </label>
+  </div>
+  <div class="inputs">
+    <label>Current cooking level
+      <input id="from" type="number" min="1" max="98" step="1" value="1" inputmode="numeric">
+    </label>
+    <label>Target cooking level
+      <input id="to" type="number" min="2" max="99" step="1" value="99" inputmode="numeric">
+    </label>
+  </div>
+  <div class="inputs">
+    <label class="grow">Plan
+      <select id="plan"></select>
+    </label>
+  </div>
+  <div class="error" id="err"></div>
+  <div class="warn" id="warn"></div>
+
+  <details class="section" id="perkBox">
+    <summary>Perks <span class="cnt" id="perkCnt"></span></summary>
+    <div id="perks"></div>
+  </details>
+  <label class="event">Event XP bonus
+    <input id="event" type="number" min="0" max="1000" step="1" value="0" inputmode="numeric"> %
+  </label>
+
+  <div class="totals">
+    <div class="stat"><div class="v" id="tTime">–</div><div class="k">Cook time</div></div>
+    <div class="stat"><div class="v" id="tMeal">–</div><div class="k">XP per meal</div></div>
+    <div class="stat"><div class="v" id="tBatch">–</div><div class="k" id="tBatchK">XP per batch</div></div>
+    <div class="stat"><div class="v" id="tHour">–</div><div class="k">XP per hour</div></div>
+  </div>
+  <div class="totals goal lvrow">
+    <div class="stat"><div class="v" id="tNeed">–</div><div class="k" id="tNeedK">Meals needed</div></div>
+    <div class="stat"><div class="v" id="tSpan">–</div><div class="k">Cooking time to goal</div></div>
+    <div class="stat" id="tExtraBox"><div class="v" id="tExtra">–</div><div class="k" id="tExtraK"></div></div>
+  </div>
+
+  <h2>Compare plans</h2>
+  <table>
+    <thead><tr><th>Plan</th><th>Cook time</th><th>XP / meal</th><th>XP / hour</th><th class="lvrow">Meals</th></tr></thead>
+    <tbody id="compare"></tbody>
+  </table>
+
+  <details id="schedBox">
+    <summary>Show the action timeline for one meal</summary>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Time</th><th>Action</th><th>XP per meal</th><th>Time left after</th></tr></thead>
+        <tbody id="sched"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <details id="ingBox" class="lvrow">
+    <summary id="ingSum">Ingredients needed</summary>
+    <ul class="items" id="ingList"></ul>
+  </details>
+
+  <div class="note" id="note"></div>
+</div>
+
+<script>
+/* ===== Edit these to match the game ===== */
+// Total XP needed to reach each level (index = level - 1), from the [[Level XP]] page.
+const TOTAL_XP = [0, 1250, 3750, 7250, 11750, 17750, 25250, 34250, 45250, 58250, 71399, 98983, 115359, 133634, 154028, 176787, 202186, 230531, 262164, 297466, 336863, 380830, 429897, 484655, 545764, 613961, 690068, 775003, 869790, 975572, 1093624, 1225370, 1372398, 1536481, 1700564, 1883680, 2088037, 2316099, 2570616, 2854656, 3171644, 3525402, 3920195, 4360783, 4852479, 5401211, 6013595, 6697015, 7459711, 8310879, 9260782, 10320873, 11503934, 12824230, 14297680, 15942050, 17777166, 19825155, 22110710, 24661389, 27507946, 30684703, 34229963, 38186473, 42601938, 47529596, 53666776, 60515868, 68159454, 76689695, 86209443, 96833481, 108689907, 121921678, 136688334, 153167922, 171559142, 192083743, 214989197, 240551683, 269079417, 300916368, 336446405, 376097926, 420349023, 469733247, 524846040, 586351916, 654992473, 731595334, 817084126, 914489617, 1018962144, 1137785484, 1270392331, 1418381572, 1583537564, 1767851651, 2000000000];
+const MAX_LEVEL = 99;
+
+// Cooking level that unlocks each oven (oven 1 comes with the Kitchen).
+const OVEN_LEVELS = [1, 2, 5, 10, 20, 35, 50, 70, 90, 99];
+
+// Recipes from the [[Cooking]] page: base cook time in minutes, cooking level, ingredients per meal.
+const RECIPES = [
+  { name: "Bone Broth", min: 10, lvl: 1, ing: [["Bone", 10], ["Coal", 5], ["Cooking Pot", 1]] },
+  { name: "Onion Soup", min: 60, lvl: 5, ing: [["Coal", 60], ["Onion", 50], ["Cooking Pot", 1], ["Bone Broth", 1]] },
+  { name: "Over The Moon", min: 120, lvl: 10, ing: [["Coal", 120], ["Leek", 3], ["Corn", 3], ["Steak", 3], ["Salt", 1], ["Herbs", 1]] },
+  { name: "Cat's Meow", min: 120, lvl: 15, ing: [["Coal", 120], ["Fish Bones", 25], ["Onion", 5], ["Milk", 5], ["Essence of Slime", 3], ["Salt", 1], ["Cooking Pot", 1], ["Bone Broth", 1]] },
+  { name: "Mushroom Stew", min: 180, lvl: 20, ing: [["Coal", 180], ["Mushroom", 100], ["Peppers", 60], ["Carrot", 60], ["Leek", 32], ["Onion", 20], ["Cooking Pot", 1], ["Bone Broth", 1]] },
+  { name: "Miner's Delight", min: 180, lvl: 20, ing: [["Coal", 150], ["Carrot", 25], ["Onion", 25], ["Potato", 25], ["Mushroom", 20], ["Cave Mushroom", 2], ["Purple Mushroom", 2], ["Steak", 2], ["Salt", 1], ["Cooking Pot", 1]] },
+  { name: "Quandary Chowder", min: 240, lvl: 25, ing: [["Coal", 240], ["Corn", 16], ["Milk", 10], ["Potato", 5], ["Carrot", 3], ["Red Berries", 3], ["Bacon", 2], ["Herbs", 2], ["Salt", 1], ["Corn Oil", 1], ["Cooking Pot", 1], ["Bone Broth", 1]] },
+  { name: "Cabbage Stew", min: 480, lvl: 25, ing: [["Coal", 480], ["Cabbage", 250], ["Salt", 50], ["Carrot", 40], ["Potato", 40], ["Onion", 25], ["Leek", 25], ["Herbs", 25], ["Tomato", 15], ["Bone Broth", 5]] },
+  { name: "Neigh", min: 180, lvl: 30, ing: [["Coal", 180], ["Carrot", 50], ["Peppers", 45], ["Cucumber", 30], ["Peas", 40], ["Onion", 20], ["Tomato", 10], ["Cooking Pot", 1], ["Bone Broth", 1]] },
+  { name: "Sea Pincher Special", min: 360, lvl: 30, ing: [["Coal", 240], ["Lemon", 11], ["Honey", 10], ["Milk", 7], ["Onion", 5], ["Crab", 3], ["Essence of Slime", 1], ["Cooking Pot", 1]] },
+  { name: "Shrimp-a-Plenty", min: 120, lvl: 35, ing: [["Coal", 240], ["Peas", 100], ["Small Prawn", 30], ["Shrimp", 20], ["Rice", 10], ["Snail", 5], ["Salt", 2], ["Cooking Pot", 1], ["Bone Broth", 1]] },
+  { name: "Hickory Omelette", min: 240, lvl: 35, ing: [["Bird Egg", 500], ["Coal", 240], ["Peppers", 6], ["Tomato", 3], ["Salt", 3], ["Milk", 2], ["Cheese", 2], ["Herbs", 2], ["Butter", 1]] },
+  { name: "Breakfast Boost", min: 120, lvl: 40, ing: [["Coal", 120], ["Flour", 4], ["Eggs", 3], ["Cabbage", 2], ["Grape Juice", 1], ["Cheese", 1], ["Butter", 1]] },
+  { name: "Red Berry Pie", min: 720, lvl: 40, ing: [["Coal", 750], ["Red Berries", 200], ["Sweet Root", 100], ["Flour", 25], ["Eggs", 10], ["Salt", 10], ["Butter", 5], ["Milk", 1], ["Pie Pan", 1]] },
+  { name: "Concord Grape Pie", min: 720, lvl: 40, ing: [["Coal", 750], ["Grapes", 100], ["Sweet Root", 100], ["Flour", 25], ["Eggs", 10], ["Salt", 10], ["Butter", 5], ["Milk", 1], ["Pie Pan", 1]] },
+  { name: "Acorn Pie", min: 1440, lvl: 50, ing: [["Coal", 1500], ["Acorn", 400], ["Flour", 25], ["Butter", 25], ["Salt", 10], ["Molasses", 7], ["Brown Sugar", 5], ["Pie Pan", 1]] },
+  { name: "Crunchy Omelette", min: 240, lvl: 35, month: "April", ing: [["Bird Egg", 250], ["Coal", 240], ["Egg 05", 5], ["Tomato", 3], ["Salt", 3], ["Milk", 2], ["Cheese", 2], ["Herbs", 2], ["Butter", 1]] },
+  { name: "Festive Eggnog", min: 30, lvl: 10, month: "December", ing: [["Coal", 30], ["Eggs", 50], ["Milk", 50], ["Peppers", 50], ["Sweet Root", 25]] },
+  { name: "Red Velvet Cake", min: 120, lvl: 10, month: "May", ing: [["Mushroom Paste", 10], ["Flour", 5], ["Eggs", 3], ["Milk", 2], ["Brown Sugar", 2], ["Butter", 1], ["Red Diamond Fish", 1]] }
+];
+
+// XP for collecting a finished meal (flat, per meal). Fill in from the items table; 0 = unknown.
+const COLLECT_XP = {
+  "Bone Broth": 100,
+  "Onion Soup": 300,
+  "Over The Moon": 600,
+  "Cat's Meow": 600,
+  "Mushroom Stew": 1500,
+  "Miner's Delight": 0,
+  "Quandary Chowder": 2000,
+  "Cabbage Stew": 4500,
+  "Neigh": 1500,
+  "Sea Pincher Special": 3000,
+  "Shrimp-a-Plenty": 750,
+  "Hickory Omelette": 2000,
+  "Breakfast Boost": 900,
+  "Red Berry Pie": 0,
+  "Concord Grape Pie": 0,
+  "Acorn Pie": 15000,
+  "Crunchy Omelette": 2000,
+  "Festive Eggnog": 900,
+  "Red Velvet Cake": 15000
+};
+
+// Action timers (seconds). The first timer starts when the meal goes in; each use starts the repeat timer.
+const STIR   = { first: 60,  every: 900,  cut: 0.10, rng: [10, 24], flatUnder: 600, flatXp: 100 };
+const TASTE  = { first: 180, every: 1200, rng: [25, 35] };  // mastery per taste = 1 + floor(base min / 30)
+const SEASON = { first: 300, every: 1800, rng: [2, 5] };    // xp = rng x ovens x (base min / 2) x XP perks
+
+// Fish & Chips: x20 XP on the next 32 cooking actions. Each oven's action uses one charge.
+const FISH_CHIPS = { mult: 20, charges: 32 };
+
+// Plans. kinds = actions done; fc = actions that get Fish & Chips; maxActions = Fruit Punch after that many.
+const PLANS = [
+  { id: "stir",   short: "Stir",          label: "Stir, taste, and season",kinds: ["stir", "taste", "season"] },
+  { id: "nostir", short: "No stir",       label: "Taste and season (no stir)",kinds: ["taste", "season"] },
+  { id: "fp",     short: "Fruit Punch",   label: "Fruit Punch after the first 3 actions", kinds: ["stir", "taste", "season"], maxActions: 3 },
+  { id: "fca",    short: "F&C all",       label: "Fish & Chips: all actions",          kinds: ["stir", "taste", "season"], fc: ["stir", "taste", "season"] },
+  { id: "fcs",    short: "F&C season",    label: "Fish & Chips: season only",          kinds: ["season"], fc: ["season"] },
+];
+
+// Perks, grouped by what they do. Values in a group add together (the speed perks add up to
+// 25% faster, which matches the page's cook-time table; the XP perks only boost Season XP).
+const PERK_GROUPS = [
+  { name: "Cook speed", perks: [
+    { id: "hot", label: "Hotter Ovens I",     amt: "10% faster", type: "speed", value: 0.10 },
+    { id: "qc1", label: "Quicker Cooking I",  amt: "5% faster",  type: "speed", value: 0.05 },
+    { id: "qc2", label: "Quicker Cooking II", amt: "10% faster", type: "speed", value: 0.10 } ] },
+  { name: "Cooking XP", perks: [
+    { id: "alm", label: "Cooking Almanac",    amt: "+10% XP", type: "xp", value: 0.10 },
+    { id: "pr1", label: "Cooking Primer",     amt: "+10% XP", type: "xp", value: 0.10 },
+    { id: "pr2", label: "Cooking Primer II",  amt: "+10% XP", type: "xp", value: 0.10 } ] },
+  { name: "Ingredients", perks: [
+    { id: "ib1",  label: "Induction Burner I",  amt: "10% less Coal",      type: "coal",  value: 0.10 },
+    { id: "ib2",  label: "Induction Burner II", amt: "10% less Coal",      type: "coal",  value: 0.10 },
+    { id: "rec3", label: "Please Recycle III",  amt: "10% pot save",       type: "pot",   value: 0.10 },
+    { id: "mc",   label: "Magic Coals (Tower)", amt: "10% fewer ingredients", type: "magic", value: 0.10 } ] },
+];
+const PERKS = PERK_GROUPS.flatMap(g => g.perks);
+/* ======================================== */
+
+const $ = id => document.getElementById(id);
+const show = (el, on) => (typeof el === "string" ? $(el) : el).classList.toggle("hidden", !on);
+const esc = s => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function fmt(n) {
+  const units = [[1e15, "Q"], [1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
+  for (const [v, s] of units) {
+    if (n >= v) return +(n / v).toFixed(n / v >= 100 ? 1 : 2) + s;
+  }
+  return (+n.toFixed(n < 100 ? 1 : 0)).toLocaleString("en-US");
+}
+const full = n => Math.round(n).toLocaleString("en-US");
+const numCell = n => `<td title="${full(n)}">${fmt(n)}</td>`;
+const up = x => Math.ceil(x - 1e-9);
+
+// Clock-style time for one meal: 1h 7m 9s
+function clock(sec) {
+  sec = up(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return (h ? h + "h " : "") + (h || m ? m + "m " : "") + s + "s";
+}
+// Long durations: 3d 4h, 5h 12m
+function span(sec) {
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = up(sec % 3600 / 60);
+  if (d >= 100) return full(d) + " days";
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${m}m`;
+  return clock(sec);
+}
+
+// Simulate one meal with perfect timing. Returns the cook time and every action with its XP range.
+function simulate(r, o, plan) {
+  let end = Math.round(r.min * 60 * (1 - o.speed) * 1e6) / 1e6; // seconds left at t = 0
+  const masteryPer = 1 + Math.floor(r.min / 30);
+  const seasonBase = o.ovens * (r.min / 2) * o.xpMult;
+  const fc = plan.fc || [];
+  const start = { stir: STIR.first, taste: TASTE.first, season: SEASON.first };
+  const timers = {};
+  plan.kinds.forEach(k => timers[k] = start[k]);
+  const acts = [];
+  let punched = false;
+  for (;;) {
+    let kind = null;
+    for (const k in timers) if (kind === null || timers[k] < timers[kind]) kind = k;
+    const t = timers[kind];
+    if (t >= end) break; // meal is done before this timer comes up
+    let lo, hi;
+    if (kind === "stir") {
+      const left = end - t;
+      const after = up(left * (1 - STIR.cut));
+      if (left < STIR.flatUnder) { lo = hi = STIR.flatXp; }
+      else { const mins = up(left * STIR.cut / 60); lo = STIR.rng[0] * o.ovens * mins; hi = STIR.rng[1] * o.ovens * mins; }
+      end = t + after;
+      timers.stir = t + STIR.every;
+    } else if (kind === "taste") {
+      lo = TASTE.rng[0] * o.ovens * masteryPer; hi = TASTE.rng[1] * o.ovens * masteryPer;
+      timers.taste = t + TASTE.every;
+    } else {
+      lo = SEASON.rng[0] * seasonBase; hi = SEASON.rng[1] * seasonBase;
+      timers.season = t + SEASON.every;
+    }
+    const boost = fc.includes(kind) ? FISH_CHIPS.mult : 1;
+    lo *= o.event * boost; hi *= o.event * boost;
+    acts.push({ t, kind, fc: boost > 1, lo, hi, avg: (lo + hi) / 2, left: end - t });
+    if (plan.maxActions && acts.length >= plan.maxActions) { end = t; punched = true; break; }
+  }
+  const collect = COLLECT_XP[r.name] || 0;
+  const sum = f => acts.reduce((a, x) => a + f(x), collect);
+  const n = k => acts.filter(a => a.kind === k).length;
+  return { time: end, acts, collect, punched, lo: sum(a => a.lo), hi: sum(a => a.hi), avg: sum(a => a.avg),
+           stirs: n("stir"), tastes: n("taste"), seasons: n("season"),
+           charges: acts.filter(a => a.fc).length };
+}
+
+// Ingredients used by one meal, after perks. Magic Coals takes 10% off every ingredient,
+// rounded down but never below 1. On Coal it adds to the Induction Burners.
+function perMeal(name, q, o) {
+  let x = q;
+  if (name === "Coal") x = q * (1 - o.coal - o.magic);
+  else if (o.magic) x = q * (1 - o.magic);
+  if (o.magic || name === "Coal") x = Math.max(1, Math.floor(x + 1e-9));
+  if (name === "Cooking Pot" && o.pot) x *= 1 - o.pot; // average: sometimes the pot isn't used up
+  return x;
+}
+
+// Build the meal list, plan list and perk checkboxes
+$("meal").innerHTML = RECIPES.map((r, i) =>
+  `<option value="${i}">${esc(r.name)} (Cooking ${r.lvl}${r.month ? ", " + r.month + " only" : ""})</option>`).join("");
+$("plan").innerHTML = PLANS.map(p => `<option value="${p.id}">${esc(p.label)}</option>`).join("");
+$("perks").innerHTML = PERK_GROUPS.map(g => `<div class="group"><b>${g.name}</b><div class="perks">` +
+  g.perks.map(p => `<label><input type="checkbox" id="p_${p.id}" checked> ${p.label} <span class="amt">(${p.amt})</span></label>`).join("") +
+  `</div></div>`).join("");
+
+function opts() {
+  const o = { speed: 0, xpMult: 1, coal: 0, pot: 0, magic: 0 };
+  let on = 0;
+  for (const p of PERKS) {
+    if (!$("p_" + p.id).checked) continue;
+    on++;
+    if (p.type === "speed") o.speed += p.value;
+    else if (p.type === "xp") o.xpMult += p.value;
+    else o[p.type] += p.value;
+  }
+  $("perkCnt").textContent = `(${on} of ${PERKS.length} on)`;
+  const ev = Number($("event").value);
+  o.event = 1 + (Number.isFinite(ev) && ev > 0 ? ev : 0) / 100;
+  return o;
+}
+
+function calc() {
+  $("err").textContent = ""; $("warn").textContent = "";
+  const o = opts();
+  const ovens = Math.floor(Number($("ovens").value));
+  const fromRaw = $("from").value.trim(), toRaw = $("to").value.trim();
+  const from = Math.floor(Number(fromRaw)), to = Math.floor(Number(toRaw));
+  const plan = PLANS.find(p => p.id === $("plan").value) || PLANS[0];
+
+  // Gray out meals above the current cooking level. Keep the player's pick and bring it back
+  // once the level is high enough; until then show the highest-level meal they can cook.
+  const lvl = fromRaw !== "" && Number.isFinite(from) && from >= 1 ? from : Infinity;
+  [...$("meal").options].forEach((op, i) => op.disabled = RECIPES[i].lvl > lvl);
+  let idx = RECIPES[wanted] ? wanted : 0;
+  if (RECIPES[idx].lvl > lvl) {
+    idx = 0;
+    RECIPES.forEach((x, i) => { if (x.lvl <= lvl && x.lvl > RECIPES[idx].lvl) idx = i; });
+  }
+  $("meal").value = idx;
+  const r = RECIPES[idx];
+
+  if (!Number.isFinite(ovens) || ovens < 1 || ovens > OVEN_LEVELS.length) {
+    $("err").textContent = `Ovens must be a whole number from 1 to ${OVEN_LEVELS.length}.`;
+    return clear();
+  }
+  // Level goal is optional: leave either box empty to skip it.
+  let need = null;
+  if (fromRaw !== "" && toRaw !== "") {
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from < 1 || to < 1) {
+      $("err").textContent = "Enter whole numbers for levels (levels start at 1)."; return clear();
+    }
+    if (from > MAX_LEVEL || to > MAX_LEVEL) {
+      $("err").textContent = `Out of range: cooking levels only go up to ${MAX_LEVEL}.`; return clear();
+    }
+    if (to <= from) { $("err").textContent = "Target must be higher than your current level."; return clear(); }
+    need = TOTAL_XP[to - 1] - TOTAL_XP[from - 1];
+  }
+  document.querySelectorAll(".lvrow").forEach(el => show(el, need !== null));
+
+  const warns = [];
+  if (fromRaw !== "" && Number.isFinite(from)) {
+    const maxOv = OVEN_LEVELS.filter(l => l <= from).length;
+    if (ovens > maxOv) warns.push(`At Cooking ${from} you can own up to ${maxOv} oven${maxOv > 1 ? "s" : ""}.`);
+  }
+  $("warn").textContent = warns.join(" ");
+
+  o.ovens = ovens;
+  const res = {};
+  PLANS.forEach(p => {
+    const s = simulate(r, o, p);
+    s.perHour = s.avg * ovens / (s.time / 3600);
+    if (need !== null) {
+      s.meals = up(need / s.avg);
+      s.span = up(s.meals / ovens) * s.time;
+      s.fc = s.charges ? up(s.meals * s.charges / FISH_CHIPS.charges) : 0;
+    }
+    res[p.id] = s;
+  });
+  const pick = res[plan.id];
+
+  $("tTime").textContent = clock(pick.time);
+  $("tMeal").textContent = fmt(pick.avg); $("tMeal").title = `${full(pick.avg)} (range ${full(pick.lo)}–${full(pick.hi)})`;
+  $("tBatch").textContent = fmt(pick.avg * ovens); $("tBatch").title = full(pick.avg * ovens);
+  $("tBatchK").textContent = `XP per batch (${ovens} meal${ovens > 1 ? "s" : ""})`;
+  $("tHour").textContent = fmt(pick.perHour); $("tHour").title = full(pick.perHour);
+  if (need !== null) {
+    $("tNeed").textContent = fmt(pick.meals); $("tNeed").title = full(pick.meals);
+    $("tNeedK").textContent = `${r.name} to reach Cooking ${to} (${fmt(need)} XP)`;
+    $("tSpan").textContent = span(pick.span); $("tSpan").title = `${full(up(pick.meals / ovens))} batches back to back`;
+    let extra = null;
+    if (plan.fc) extra = [pick.fc, `Fish & Chips needed (${pick.charges} charge${pick.charges === 1 ? "" : "s"} per meal)`];
+    if (plan.maxActions) extra = [pick.meals, "Fruit Punch needed (1 per meal)"];
+    show("tExtraBox", !!extra);
+    if (extra) { $("tExtra").textContent = fmt(extra[0]); $("tExtra").title = full(extra[0]); $("tExtraK").textContent = extra[1]; }
+  }
+
+  // Compare all plans
+  $("compare").innerHTML = PLANS.map(p => {
+    const s = res[p.id];
+    const bits = [[s.stirs, "stir"], [s.tastes, "taste"], [s.seasons, "season"]].filter(b => b[0]).map(b => b.join(" "));
+    if (p.maxActions) bits.push("then punch");
+    let sub = bits.join(" · ");
+    if (need !== null && p.fc) sub += ` · ${fmt(s.fc)} F&C`;
+    if (need !== null && p.maxActions) sub += ` · ${fmt(s.meals)} punches`;
+    return `<tr class="${p.id === plan.id ? "pick" : ""}"><td>${esc(p.short)}<span class="sub">${sub}</span></td>` +
+      `<td>${clock(s.time)}</td><td title="${full(s.avg)} (${full(s.lo)}–${full(s.hi)})">${fmt(s.avg)}</td>` +
+      numCell(s.perHour) + (need !== null ? numCell(s.meals) : "") + `</tr>`;
+  }).join("");
+
+  // Timeline for the chosen plan
+  const names = { stir: "Stir", taste: "Taste", season: "Season" };
+  $("sched").innerHTML = pick.acts.map(a =>
+    `<tr><td>${clock(a.t)}</td><td>${names[a.kind]}${a.fc ? " (F&amp;C)" : ""}</td><td title="${full(a.lo)}–${full(a.hi)}">${fmt(a.avg)}</td><td>${clock(a.left)}</td></tr>`
+  ).join("") +
+    (pick.punched ? `<tr><td>${clock(pick.time)}</td><td>Fruit Punch</td><td>–</td><td>0s</td></tr>` : "") +
+    `<tr><td>${clock(pick.time)}</td><td>Collect</td><td>${pick.collect ? fmt(pick.collect) : "–"}</td><td>–</td></tr>` +
+    `<tr><td></td><td><b>Total</b></td><td title="${full(pick.avg)}"><b>${fmt(pick.avg)}</b></td><td></td></tr>`;
+
+  // Ingredients for the level goal
+  if (need !== null) {
+    $("ingSum").textContent = `Ingredients for ${full(pick.meals)} ${r.name}`;
+    const list = r.ing.map(([name, q]) => {
+      const total = up(perMeal(name, q, o) * pick.meals);
+      const approx = name === "Cooking Pot" && o.pot ? "~" : "";
+      return `<li>${esc(name)} <span class="lv" title="${full(total)}">(${approx}${fmt(total)})</span></li>`;
+    });
+    if (plan.maxActions) list.push(`<li>Fruit Punch <span class="lv" title="${full(pick.meals)}">(${fmt(pick.meals)})</span></li>`);
+    if (plan.fc) list.push(`<li>Fish &amp; Chips <span class="lv" title="${full(pick.fc)}">(${fmt(pick.fc)})</span></li>`);
+    $("ingList").innerHTML = list.join("");
+  }
+
+  const notes = [
+    "Assumes perfect timing: every action is done the moment its timer is ready. XP is the average of the random rolls; hover a number for the exact value or range.",
+    "XP per meal already includes the oven bonus. XP per hour counts every oven cooking at once and doesn't include time between batches.",
+  ];
+  if (plan.id === "stir" || plan.id === "fca") notes.push(`Stirring with under 10 minutes left gives a flat ${STIR.flatXp} XP. A stir can finish the meal before the next taste or season timer, so stirring means fewer tastes and seasons.`);
+  if (plan.maxActions) notes.push("Fruit Punch plan: stir at 1m, taste at 3m and season at 5m, then use Fruit Punch to finish the meal. The Fruit Puncher perk lets you punch every oven at once.");
+  if (plan.fc) notes.push(`Fish & Chips gives ${FISH_CHIPS.mult}x XP on the next ${FISH_CHIPS.charges} cooking actions, and every oven's action uses a charge. Collecting a meal also uses a charge, so collect when no Fish & Chips is active. It doesn't boost mastery.`);
+  if (plan.id === "fcs") notes.push("Season only: you skip stirring and tasting entirely, since any action you take would use a charge.");
+  if (r.month) notes.push(`${r.name} can only be cooked in ${r.month}.`);
+  $("note").innerHTML = notes.map(n => `<p>${esc(n)}</p>`).join("");
+  setTimeout(sendHeight, 0);
+}
+
+function clear() {
+  ["tTime", "tMeal", "tBatch", "tHour", "tNeed", "tSpan", "tExtra"].forEach(id => { $(id).textContent = "–"; $(id).title = ""; });
+  ["compare", "sched", "ingList", "note"].forEach(id => $(id).innerHTML = "");
+  setTimeout(sendHeight, 0);
+}
+
+// Prefill from URL: ?meal=Mushroom%20Stew&ovens=10&from=40&to=99&plan=fcs&event=0&hot=0 (any perk id =0 switches it off)
+const params = new URLSearchParams(location.search);
+["ovens", "from", "to", "event"].forEach(k => { if (params.has(k)) $(k).value = params.get(k); });
+if (params.has("meal")) {
+  const m = params.get("meal").toLowerCase();
+  const i = RECIPES.findIndex((r, j) => r.name.toLowerCase() === m || String(j) === m);
+  if (i >= 0) $("meal").value = i;
+}
+let wanted = Number($("meal").value) || 0; // the meal the player picked
+if (PLANS.some(p => p.id === params.get("plan"))) $("plan").value = params.get("plan");
+PERKS.forEach(p => { if (params.has(p.id)) $("p_" + p.id).checked = params.get(p.id) !== "0"; });
+
+// Report our height to the parent page so it can size the iframe to fit.
+// Measure the body, not documentElement: the document is never shorter
+// than the frame, which would stop the frame from ever shrinking.
+function sendHeight() {
+  if (parent === window) return;
+  parent.postMessage(
+    { type: "frpg-iframe-height", height: Math.ceil(document.body.getBoundingClientRect().height) }, "*");
+}
+if (typeof ResizeObserver === "function") new ResizeObserver(sendHeight).observe(document.body);
+addEventListener("load", sendHeight);
+// "input" fires before "change", so save the pick on both, before calc() runs.
+["input", "change"].forEach(ev => $("meal").addEventListener(ev, () => { wanted = Number($("meal").value); }));
+document.querySelectorAll("input, select").forEach(el => {
+  el.addEventListener("input", calc); el.addEventListener("change", calc);
+});
+document.querySelectorAll("details").forEach(el => el.addEventListener("toggle", () => setTimeout(sendHeight, 0)));
+calc();
+</script>
+</body>
+</html>
