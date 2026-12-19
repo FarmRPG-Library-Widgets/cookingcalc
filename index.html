@@ -45,7 +45,7 @@
   .perks .amt { color: var(--muted); }
   .event { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
   .event input { width: 90px; display: inline-block; margin: 0; padding: 6px 8px; }
-  .totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 0; }
+  .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 0; }
   .totals.goal { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 8px; }
   .stat { background: var(--tile); border-radius: 4px; padding: 10px 6px; text-align: center; }
   .stat .v { font-size: 20px; font-weight: 700; white-space: nowrap; }
@@ -112,6 +112,8 @@
     <div class="stat"><div class="v" id="tMeal">–</div><div class="k">XP per meal</div></div>
     <div class="stat"><div class="v" id="tBatch">–</div><div class="k" id="tBatchK">XP per batch</div></div>
     <div class="stat"><div class="v" id="tHour">–</div><div class="k">XP per hour</div></div>
+    <div class="stat"><div class="v" id="tMast">–</div><div class="k">Mastery per meal</div></div>
+    <div class="stat"><div class="v" id="tMastH">–</div><div class="k">Mastery per hour</div></div>
   </div>
   <div class="totals goal lvrow">
     <div class="stat"><div class="v" id="tNeed">–</div><div class="k" id="tNeedK">Meals needed</div></div>
@@ -202,6 +204,9 @@ const COLLECT_XP = {
 const STIR   = { first: 60,  every: 900,  cut: 0.10, rng: [10, 24], flatUnder: 600, flatXp: 100 };
 const TASTE  = { first: 180, every: 1200, rng: [25, 35] };  // mastery per taste = 1 + floor(base min / 30)
 const SEASON = { first: 300, every: 1800, rng: [2, 5] };    // xp = rng x ovens x (base min / 2) x XP perks
+
+// Mastery: each finished meal counts 1, and each taste adds 1 + floor(base min / 30). Fish & Chips doesn't boost it.
+const MEAL_MASTERY = 1;
 
 // Fish & Chips: x20 XP on the next 32 cooking actions. Each oven's action uses one charge.
 const FISH_CHIPS = { mult: 20, charges: 32 };
@@ -306,7 +311,7 @@ function simulate(r, o, plan) {
   const n = k => acts.filter(a => a.kind === k).length;
   return { time: end, acts, collect, punched, lo: sum(a => a.lo), hi: sum(a => a.hi), avg: sum(a => a.avg),
            stirs: n("stir"), tastes: n("taste"), seasons: n("season"),
-           charges: acts.filter(a => a.fc).length };
+           charges: acts.filter(a => a.fc).length, mastery: MEAL_MASTERY + n("taste") * masteryPer };
 }
 
 // Ingredients used by one meal, after perks. Magic Coals takes 10% off every ingredient,
@@ -394,6 +399,7 @@ function calc() {
   PLANS.forEach(p => {
     const s = simulate(r, o, p);
     s.perHour = s.avg * ovens / (s.time / 3600);
+    s.mPerHour = s.mastery * ovens / (s.time / 3600);
     if (need !== null) {
       s.meals = up(need / s.avg);
       s.span = up(s.meals / ovens) * s.time;
@@ -408,6 +414,8 @@ function calc() {
   $("tBatch").textContent = fmt(pick.avg * ovens); $("tBatch").title = full(pick.avg * ovens);
   $("tBatchK").textContent = `XP per batch (${ovens} meal${ovens > 1 ? "s" : ""})`;
   $("tHour").textContent = fmt(pick.perHour); $("tHour").title = full(pick.perHour);
+  $("tMast").textContent = fmt(pick.mastery); $("tMast").title = `1 for the meal + ${pick.mastery - MEAL_MASTERY} from tasting`;
+  $("tMastH").textContent = fmt(pick.mPerHour); $("tMastH").title = (+pick.mPerHour.toFixed(2)) + " with all " + ovens + " oven" + (ovens > 1 ? "s" : "");
   if (need !== null) {
     $("tNeed").textContent = fmt(pick.meals); $("tNeed").title = full(pick.meals);
     $("tNeedK").textContent = `${r.name} to reach Cooking ${to} (${fmt(need)} XP)`;
@@ -428,8 +436,8 @@ function calc() {
     if (need !== null && p.fc) sub += ` · ${fmt(s.fc)} F&C`;
     if (need !== null && p.maxActions) sub += ` · ${fmt(s.meals)} punches`;
     return `<tr class="${p.id === plan.id ? "pick" : ""}"><td>${esc(p.short)}<span class="sub">${sub}</span></td>` +
-      `<td>${clock(s.time)}</td><td title="${full(s.avg)} (${full(s.lo)}–${full(s.hi)})">${fmt(s.avg)}</td>` +
-      numCell(s.perHour) + (need !== null ? numCell(s.meals) : "") + `</tr>`;
+      `<td>${clock(s.time)}</td><td title="${full(s.avg)} (${full(s.lo)}–${full(s.hi)})">${fmt(s.avg)}<span class="sub">${fmt(s.mastery)} mastery</span></td>` +
+      `<td title="${full(s.perHour)}">${fmt(s.perHour)}<span class="sub">${fmt(s.mPerHour)} mastery</span></td>` + (need !== null ? numCell(s.meals) : "") + `</tr>`;
   }).join("");
 
   // Timeline for the chosen plan
@@ -460,6 +468,7 @@ function calc() {
   ];
   if (plan.id === "stir" || plan.id === "fca") notes.push(`Stirring with under 10 minutes left gives a flat ${STIR.flatXp} XP. A stir can finish the meal before the next taste or season timer, so stirring means fewer tastes and seasons.`);
   if (plan.maxActions) notes.push("Fruit Punch plan: stir at 1m, taste at 3m and season at 5m, then use Fruit Punch to finish the meal. The Fruit Puncher perk lets you punch every oven at once.");
+  notes.push("Mastery counts 1 for each finished meal plus the bonus from tasting, which needs the meal to have been in your inventory before.");
   if (plan.fc) notes.push(`Fish & Chips gives ${FISH_CHIPS.mult}x XP on the next ${FISH_CHIPS.charges} cooking actions, and every oven's action uses a charge. Collecting a meal also uses a charge, so collect when no Fish & Chips is active. It doesn't boost mastery.`);
   if (plan.id === "fcs") notes.push("Season only: you skip stirring and tasting entirely, since any action you take would use a charge.");
   if (r.month) notes.push(`${r.name} can only be cooked in ${r.month}.`);
@@ -468,7 +477,7 @@ function calc() {
 }
 
 function clear() {
-  ["tTime", "tMeal", "tBatch", "tHour", "tNeed", "tSpan", "tExtra"].forEach(id => { $(id).textContent = "–"; $(id).title = ""; });
+  ["tTime", "tMeal", "tBatch", "tHour", "tMast", "tMastH", "tNeed", "tSpan", "tExtra"].forEach(id => { $(id).textContent = "–"; $(id).title = ""; });
   ["compare", "sched", "ingList", "note"].forEach(id => $(id).innerHTML = "");
   setTimeout(sendHeight, 0);
 }
