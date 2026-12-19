@@ -77,7 +77,7 @@
   <h1>Cooking XP Calculator</h1>
   <div class="inputs">
     <label>Current cooking level
-      <input id="from" type="number" min="1" max="98" step="1" value="1" inputmode="numeric">
+      <input id="from" type="number" min="1" max="99" step="1" value="1" inputmode="numeric">
     </label>
     <label>Target cooking level
       <input id="to" type="number" min="2" max="99" step="1" value="99" inputmode="numeric">
@@ -373,9 +373,13 @@ function calc() {
     $("err").textContent = `Ovens must be a whole number from 1 to ${OVEN_LEVELS.length}.`;
     return clear();
   }
-  // Level goal is optional: leave either box empty to skip it.
+  // Level goal is optional: leave either box empty to skip it. At level 99 there's no goal,
+  // but the per-meal and per-hour numbers (and mastery) still show.
   let need = null;
-  if (fromRaw !== "" && toRaw !== "") {
+  if (fromRaw !== "" && Number.isFinite(from) && from > MAX_LEVEL) {
+    $("err").textContent = `Out of range: cooking levels only go up to ${MAX_LEVEL}.`; return clear();
+  }
+  if (fromRaw !== "" && toRaw !== "" && from !== MAX_LEVEL) {
     if (!Number.isFinite(from) || !Number.isFinite(to) || from < 1 || to < 1) {
       $("err").textContent = "Enter whole numbers for levels (levels start at 1)."; return clear();
     }
