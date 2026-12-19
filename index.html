@@ -43,7 +43,8 @@
   .perks label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
   .perks input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; }
   .perks .amt { color: var(--muted); }
-  .event { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; }
+  .events { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; }
+  .event { display: flex; align-items: center; gap: 8px; font-size: 14px; }
   .event input { width: 90px; display: inline-block; margin: 0; padding: 6px 8px; }
   .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 0; }
   .totals.goal { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 8px; }
@@ -103,9 +104,14 @@
     <summary>Perks <span class="cnt" id="perkCnt"></span></summary>
     <div id="perks"></div>
   </details>
-  <label class="event">Event XP bonus
-    <input id="event" type="number" min="0" max="1000" step="1" value="0" inputmode="numeric"> %
-  </label>
+  <div class="events">
+    <label class="event">Event XP bonus
+      <input id="event" type="number" min="0" max="1000" step="1" value="0" inputmode="numeric"> %
+    </label>
+    <label class="event">Mastery bonus
+      <input id="mevent" type="number" min="0" max="1000" step="1" value="0" inputmode="numeric"> %
+    </label>
+  </div>
 
   <div class="totals">
     <div class="stat"><div class="v" id="tTime">–</div><div class="k">Cook time</div></div>
@@ -311,7 +317,7 @@ function simulate(r, o, plan) {
   const n = k => acts.filter(a => a.kind === k).length;
   return { time: end, acts, collect, punched, lo: sum(a => a.lo), hi: sum(a => a.hi), avg: sum(a => a.avg),
            stirs: n("stir"), tastes: n("taste"), seasons: n("season"),
-           charges: acts.filter(a => a.fc).length, mastery: MEAL_MASTERY + n("taste") * masteryPer };
+           charges: acts.filter(a => a.fc).length, mastery: (MEAL_MASTERY + n("taste") * masteryPer) * o.mEvent };
 }
 
 // Ingredients used by one meal, after perks. Magic Coals takes 10% off every ingredient,
@@ -346,6 +352,8 @@ function opts() {
   $("perkCnt").textContent = `(${on} of ${PERKS.length} on)`;
   const ev = Number($("event").value);
   o.event = 1 + (Number.isFinite(ev) && ev > 0 ? ev : 0) / 100;
+  const mev = Number($("mevent").value);
+  o.mEvent = 1 + (Number.isFinite(mev) && mev > 0 ? mev : 0) / 100;
   return o;
 }
 
@@ -418,7 +426,7 @@ function calc() {
   $("tBatch").textContent = fmt(pick.avg * ovens); $("tBatch").title = full(pick.avg * ovens);
   $("tBatchK").textContent = `XP per batch (${ovens} meal${ovens > 1 ? "s" : ""})`;
   $("tHour").textContent = fmt(pick.perHour); $("tHour").title = full(pick.perHour);
-  $("tMast").textContent = fmt(pick.mastery); $("tMast").title = `1 for the meal + ${pick.mastery - MEAL_MASTERY} from tasting`;
+  $("tMast").textContent = fmt(pick.mastery); $("tMast").title = `1 for the meal + ${pick.tastes * (1 + Math.floor(r.min / 30))} from tasting` + (o.mEvent > 1 ? `, then +${Math.round((o.mEvent - 1) * 100)}% mastery bonus` : "");
   $("tMastH").textContent = fmt(pick.mPerHour); $("tMastH").title = (+pick.mPerHour.toFixed(2)) + " with all " + ovens + " oven" + (ovens > 1 ? "s" : "");
   if (need !== null) {
     $("tNeed").textContent = fmt(pick.meals); $("tNeed").title = full(pick.meals);
@@ -472,7 +480,7 @@ function calc() {
   ];
   if (plan.id === "stir" || plan.id === "fca") notes.push(`Stirring with under 10 minutes left gives a flat ${STIR.flatXp} XP. A stir can finish the meal before the next taste or season timer, so stirring means fewer tastes and seasons.`);
   if (plan.maxActions) notes.push("Fruit Punch plan: stir at 1m, taste at 3m and season at 5m, then use Fruit Punch to finish the meal. The Fruit Puncher perk lets you punch every oven at once.");
-  notes.push("Mastery counts 1 for each finished meal plus the bonus from tasting, which needs the meal to have been in your inventory before.");
+  notes.push("Mastery counts 1 for each finished meal plus the bonus from tasting, which needs the meal to have been in your inventory before. The mastery bonus applies to both.");
   if (plan.fc) notes.push(`Fish & Chips gives ${FISH_CHIPS.mult}x XP on the next ${FISH_CHIPS.charges} cooking actions, and every oven's action uses a charge. Collecting a meal also uses a charge, so collect when no Fish & Chips is active. It doesn't boost mastery.`);
   if (plan.id === "fcs") notes.push("Season only: you skip stirring and tasting entirely, since any action you take would use a charge.");
   if (r.month) notes.push(`${r.name} can only be cooked in ${r.month}.`);
@@ -486,9 +494,9 @@ function clear() {
   setTimeout(sendHeight, 0);
 }
 
-// Prefill from URL: ?meal=Mushroom%20Stew&ovens=10&from=40&to=99&plan=fcs&event=0&hot=0 (any perk id =0 switches it off)
+// Prefill from URL: ?meal=Mushroom%20Stew&ovens=10&from=40&to=99&plan=fcs&event=0&mevent=0&hot=0 (any perk id =0 switches it off)
 const params = new URLSearchParams(location.search);
-["ovens", "from", "to", "event"].forEach(k => { if (params.has(k)) $(k).value = params.get(k); });
+["ovens", "from", "to", "event", "mevent"].forEach(k => { if (params.has(k)) $(k).value = params.get(k); });
 if (params.has("meal")) {
   const m = params.get("meal").toLowerCase();
   const i = RECIPES.findIndex((r, j) => r.name.toLowerCase() === m || String(j) === m);
