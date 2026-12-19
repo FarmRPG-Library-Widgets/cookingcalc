@@ -43,8 +43,7 @@
   .perks label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
   .perks input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; }
   .perks .amt { color: var(--muted); }
-  .events { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; }
-  .event { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .events { margin-top: 12px; }
   .event input { width: 90px; display: inline-block; margin: 0; padding: 6px 8px; }
   .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 0; }
   .totals.goal { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 8px; }
@@ -104,12 +103,12 @@
     <summary>Perks <span class="cnt" id="perkCnt"></span></summary>
     <div id="perks"></div>
   </details>
-  <div class="events">
-    <label class="event">Event XP bonus
-      <input id="event" type="number" min="0" max="1000" step="1" value="0" inputmode="numeric"> %
+  <div class="inputs events">
+    <label>Event XP bonus (%)
+      <input id="event" type="number" min="0" max="1000" step="1" value="0" inputmode="numeric">
     </label>
-    <label class="event">Mastery bonus
-      <input id="mevent" type="number" min="0" max="1000" step="1" value="0" inputmode="numeric"> %
+    <label>Mastery bonus (%)
+      <input id="mevent" type="number" min="0" max="1000" step="1" value="0" inputmode="numeric">
     </label>
   </div>
 
